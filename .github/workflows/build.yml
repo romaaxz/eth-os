@@ -38,18 +38,39 @@ jobs:
           export ANDROID_HOME="$HOME/android-sdk"
           export PATH="$HOME/android-sdk/cmdline-tools/latest/bin:$PATH"
           sdkmanager "ndk;22.0.7026061"
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          echo "ndk.dir=$ANDROID_SDK_ROOT/ndk/22.0.7026061" >> local.properties
+
+      - name: Locate project
+        id: locate
+        run: |
+          set -e
+          echo "=== tree ==="
+          find . -maxdepth 3 -type d | head -50
+          echo "=== settings.gradle ==="
+          find . -name "settings.gradle*" | head -10
+          echo "=== qazaqdlc ==="
+          find . -name "qazaqdlc" -type d | head -10
+          ROOT=$(dirname "$(find . -name 'settings.gradle*' | head -1)")
+          echo "PROJECT_ROOT=$ROOT"
+          echo "PROJECT_ROOT=$ROOT" >> $GITHUB_ENV
+          echo "qazaqdlc path:"
+          find . -path "*qazaqdlc/build.gradle" | head -5
 
       - name: Fix build.gradle
         run: |
+          set -e
+          cd "$PROJECT_ROOT"
+          MODULE_GRADLE=$(find . -path "*qazaqdlc/build.gradle" | head -1)
+          echo "MODULE_GRADLE=$MODULE_GRADLE"
+          [ -n "$MODULE_GRADLE" ] || { echo "not found"; exit 1; }
           sed -i 's/jcenter()/mavenCentral()/g' build.gradle 2>/dev/null || true
           sed -i 's/com.android.tools.build:gradle:7.0.0/com.android.tools.build:gradle:8.3.0/' build.gradle 2>/dev/null || true
-          sed -i 's/compileSdkVersion 30/compileSdk 34/' qazaqdlc/build.gradle 2>/dev/null || true
-          grep -q 'namespace' qazaqdlc/build.gradle || sed -i "/android {/a\    namespace 'qazaq.dlc'" qazaqdlc/build.gradle
+          sed -i 's/compileSdkVersion 30/compileSdk 34/' "$MODULE_GRADLE" 2>/dev/null || true
+          grep -q 'namespace' "$MODULE_GRADLE" || sed -i "/android {/a\    namespace 'qazaq.dlc'" "$MODULE_GRADLE"
 
       - name: Fix manifest
         run: |
+          set -e
+          cd "$PROJECT_ROOT"
           MANIFEST=$(find . -name AndroidManifest.xml | head -1)
           sed -i '/android:icon="@mipmap\/qazaqdlc"/d' "$MANIFEST" 2>/dev/null || true
           sed -i 's/package="qazaq.dlc"//' "$MANIFEST" 2>/dev/null || true
@@ -58,6 +79,8 @@ jobs:
 
       - name: Fix jni
         run: |
+          set -e
+          cd "$PROJECT_ROOT"
           INC=$(find . -name "includes.hpp" | head -1)
           [ -n "$INC" ] && sed -i 's/KittyUtils\.cpp/KittyUtils.cpp/' "$INC"
           MK=$(find . -name "Android.mk" | head -1)
@@ -66,9 +89,12 @@ jobs:
       - name: Build
         run: |
           set -e
+          cd "$PROJECT_ROOT"
           export ANDROID_SDK_ROOT="$HOME/android-sdk"
           export ANDROID_HOME="$HOME/android-sdk"
           export ANDROID_NDK_HOME="$HOME/android-sdk/ndk/22.0.7026061"
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          echo "ndk.dir=$ANDROID_NDK_HOME" >> local.properties
           chmod +x gradlew 2>/dev/null || true
           if [ -f gradlew ]; then
             ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs="-Xmx2g"
