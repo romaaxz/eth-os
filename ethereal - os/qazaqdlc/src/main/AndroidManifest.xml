@@ -12,7 +12,7 @@
         android:supportsRtl="true">
 
         <activity
-            android:name="qazaq.dlc"
+            android:name="qazaq.dlc.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -21,7 +21,7 @@
         </activity>
 
         <service
-            android:name="QazaqDLC"
+            android:name="qazaq.dlc.QazaqDLC"
             android:enabled="true"
             android:exported="false"
             android:stopWithTask="true" />
