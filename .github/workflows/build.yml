@@ -72,10 +72,27 @@ jobs:
           set -e
           cd "$PROJECT_ROOT"
           MANIFEST=$(find . -name AndroidManifest.xml | head -1)
-          sed -i '/android:icon="@mipmap\/qazaqdlc"/d' "$MANIFEST" 2>/dev/null || true
-          sed -i 's/package="qazaq.dlc"//' "$MANIFEST" 2>/dev/null || true
-          sed -i -E 's/ android:exported="(true|false)"//g' "$MANIFEST"
-          sed -i -E 's|<activity([^>]*)>|<activity\1 android:exported="true">|g' "$MANIFEST"
+          echo "MANIFEST=$MANIFEST"
+          python3 - "$MANIFEST" <<'PY'
+          import re, sys
+          path = sys.argv[1]
+          s = open(path, "r", encoding="utf-8").read()
+          s = re.sub(r'\s*android:icon="@mipmap/qazaqdlc"', '', s)
+          s = re.sub(r'\spackage="[^"]*"', '', s, count=1)
+          s = re.sub(r'\s*android:exported="(true|false)"', '', s)
+          def add_exported(m):
+              tag = m.group(0)
+              if 'android:exported' in tag:
+                  return tag
+              return tag[:-1].rstrip() + ' android:exported="true">'
+          s = re.sub(r'<activity\b[^>]*>', add_exported, s, flags=re.S)
+          open(path, "w", encoding="utf-8").write(s)
+          print("Patched", path)
+          PY
+          echo "=== activity lines ==="
+          grep -n "<activity" "$MANIFEST" || true
+          echo "=== full manifest ==="
+          cat "$MANIFEST"
 
       - name: Fix jni
         run: |
