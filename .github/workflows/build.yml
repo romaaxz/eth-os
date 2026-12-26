@@ -85,6 +85,10 @@ jobs:
           [ -n "$INC" ] && sed -i 's/KittyUtils\.cpp/KittyUtils.cpp/' "$INC"
           MK=$(find . -name "Android.mk" | head -1)
           [ -n "$MK" ] && sed -i 's#/utilitiies#/utilities#g' "$MK"
+          JNI_DIR=$(dirname "$MK")
+          printf 'APP_BUILD_SCRIPT := %s/Android.mk\n' "$JNI_DIR" > "$JNI_DIR/Application.mk"
+          echo "Created Application.mk in $JNI_DIR"
+          cat "$JNI_DIR/Application.mk"
 
       - name: Build
         run: |
