@@ -47,14 +47,12 @@ jobs:
           rm -rf /tmp/ethos
           mkdir -p /tmp/ethos
           cp -r "$SRC"/. /tmp/ethos/
-          # переименуем вложенную папку с пробелами, если она осталась внутри
           find /tmp/ethos -maxdepth 1 -type d -name "* *" -print0 | while IFS= read -r -d '' d; do
             base=$(basename "$d")
             new=$(echo "$base" | tr ' ' '-')
             mv "$d" "/tmp/ethos/$new"
             echo "Renamed: $base -> $new"
           done
-          echo "=== /tmp/ethos tree ==="
           find /tmp/ethos -maxdepth 3 -type d | head -40
 
       - name: Fix build.gradle
@@ -98,12 +96,20 @@ jobs:
           set -e
           cd /tmp/ethos
           INC=$(find . -name "includes.hpp" | head -1)
-          [ -n "$INC" ] && sed -i 's/KittyUtils\.cpp/KittyUtils.cpp/' "$INC"
+          [ -n "$INC" ] && sed -i 's/Kittyutils\.cpp/KittyUtils.cpp/' "$INC"
           MK=$(find . -name "Android.mk" | head -1)
           [ -n "$MK" ] && sed -i 's#/utilitiies#/utilities#g' "$MK"
           JNI_DIR=$(dirname "$MK")
-          printf 'APP_BUILD_SCRIPT := %s/Android.mk\n' "$JNI_DIR" > "$JNI_DIR/Application.mk"
+          if [ ! -f "$JNI_DIR/Application.mk" ]; then
+            printf 'APP_BUILD_SCRIPT := %s/Android.mk\nAPP_STL := c++_shared\nAPP_CPPFLAGS := -std=c++17\n' "$JNI_DIR" > "$JNI_DIR/Application.mk"
+          else
+            grep -q 'APP_STL' "$JNI_DIR/Application.mk" || echo 'APP_STL := c++_shared' >> "$JNI_DIR/Application.mk"
+            grep -q 'APP_BUILD_SCRIPT' "$JNI_DIR/Application.mk" || echo "APP_BUILD_SCRIPT := $JNI_DIR/Android.mk" >> "$JNI_DIR/Application.mk"
+          fi
+          echo "=== Application.mk ==="
           cat "$JNI_DIR/Application.mk"
+          echo "=== Android.mk ==="
+          cat "$MK" | head -60
 
       - name: Build
         run: |
