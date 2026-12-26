@@ -39,26 +39,28 @@ jobs:
           export PATH="$HOME/android-sdk/cmdline-tools/latest/bin:$PATH"
           sdkmanager "ndk;22.0.7026061"
 
-      - name: Locate project
-        id: locate
+      - name: Copy project to path without spaces
         run: |
           set -e
-          echo "=== tree ==="
-          find . -maxdepth 3 -type d | head -50
-          echo "=== settings.gradle ==="
-          find . -name "settings.gradle*" | head -10
-          echo "=== qazaqdlc ==="
-          find . -name "qazaqdlc" -type d | head -10
-          ROOT=$(dirname "$(find . -name 'settings.gradle*' | head -1)")
-          echo "PROJECT_ROOT=$ROOT"
-          echo "PROJECT_ROOT=$ROOT" >> $GITHUB_ENV
-          echo "qazaqdlc path:"
-          find . -path "*qazaqdlc/build.gradle" | head -5
+          SRC=$(dirname "$(find . -name 'settings.gradle*' | head -1)")
+          echo "SRC=$SRC"
+          rm -rf /tmp/ethos
+          mkdir -p /tmp/ethos
+          cp -r "$SRC"/. /tmp/ethos/
+          # переименуем вложенную папку с пробелами, если она осталась внутри
+          find /tmp/ethos -maxdepth 1 -type d -name "* *" -print0 | while IFS= read -r -d '' d; do
+            base=$(basename "$d")
+            new=$(echo "$base" | tr ' ' '-')
+            mv "$d" "/tmp/ethos/$new"
+            echo "Renamed: $base -> $new"
+          done
+          echo "=== /tmp/ethos tree ==="
+          find /tmp/ethos -maxdepth 3 -type d | head -40
 
       - name: Fix build.gradle
         run: |
           set -e
-          cd "$PROJECT_ROOT"
+          cd /tmp/ethos
           MODULE_GRADLE=$(find . -path "*qazaqdlc/build.gradle" | head -1)
           echo "MODULE_GRADLE=$MODULE_GRADLE"
           [ -n "$MODULE_GRADLE" ] || { echo "not found"; exit 1; }
@@ -70,7 +72,7 @@ jobs:
       - name: Fix manifest
         run: |
           set -e
-          cd "$PROJECT_ROOT"
+          cd /tmp/ethos
           MANIFEST=$(find . -name AndroidManifest.xml | head -1)
           echo "MANIFEST=$MANIFEST"
           python3 - "$MANIFEST" <<'PY'
@@ -89,28 +91,24 @@ jobs:
           open(path, "w", encoding="utf-8").write(s)
           print("Patched", path)
           PY
-          echo "=== activity lines ==="
-          grep -n "<activity" "$MANIFEST" || true
-          echo "=== full manifest ==="
           cat "$MANIFEST"
 
       - name: Fix jni
         run: |
           set -e
-          cd "$PROJECT_ROOT"
+          cd /tmp/ethos
           INC=$(find . -name "includes.hpp" | head -1)
           [ -n "$INC" ] && sed -i 's/KittyUtils\.cpp/KittyUtils.cpp/' "$INC"
           MK=$(find . -name "Android.mk" | head -1)
           [ -n "$MK" ] && sed -i 's#/utilitiies#/utilities#g' "$MK"
           JNI_DIR=$(dirname "$MK")
           printf 'APP_BUILD_SCRIPT := %s/Android.mk\n' "$JNI_DIR" > "$JNI_DIR/Application.mk"
-          echo "Created Application.mk in $JNI_DIR"
           cat "$JNI_DIR/Application.mk"
 
       - name: Build
         run: |
           set -e
-          cd "$PROJECT_ROOT"
+          cd /tmp/ethos
           export ANDROID_SDK_ROOT="$HOME/android-sdk"
           export ANDROID_HOME="$HOME/android-sdk"
           export ANDROID_NDK_HOME="$HOME/android-sdk/ndk/22.0.7026061"
@@ -127,4 +125,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: eth-os-apk
-          path: "**/*.apk"
+          path: "/tmp/ethos/**/*.apk"
